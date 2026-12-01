@@ -914,6 +914,28 @@ function addRadioFieldSet(radioGroup, data, additionalId, capacity, showDateTime
     }
 }
 
+function restoreObjectTimeGroup(radioGroup, selectField, objectId) {
+    if (!radioGroup || !objectId || !selectField || String(selectField.value) !== String(objectId) || !radioGroup.querySelector('input[type="radio"]')) {
+        return;
+    }
+    var wrapper = radioGroup.closest('.c4g__form-radio-group_wrapper');
+    var group = wrapper && wrapper.closest('.c4g__form-radio--beginTime');
+    if (!group || group.classList.contains('c4g-hide-field')) {
+        return;
+    }
+    var selectors = [
+        '.c4g__form-radio-group_wrapper',
+        '.c4g__form-radio-group_wrapper > input[type="hidden"]',
+        '.c4g__form-radio-group_label',
+        '.c4g__form-radio-group_label > .c4g__form-group',
+        '.c4g__form-radio-group_label > .c4g__form-group > .c4g__form-label'
+    ];
+    selectors.forEach(function(selector) {
+        var element = group.querySelector(selector);
+        if (element) element.removeAttribute('hidden');
+    });
+}
+
 function setTimeset(date, additionalId, showDateTime, objectId) {
     var elementId = 0;
     var duration = -1;
@@ -1074,6 +1096,7 @@ function setTimeset(date, additionalId, showDateTime, objectId) {
                 }
 
                 handleBrickConditions();
+                restoreObjectTimeGroup(radioGroup, selectField, objectId);
 
                 if (additionalId != -1) {
                     var timeGroups = document.querySelectorAll('.radio-group-beginTime_'+additionalId+' input[type = "hidden"]');
