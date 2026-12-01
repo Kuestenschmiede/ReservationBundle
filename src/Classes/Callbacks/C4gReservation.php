@@ -342,6 +342,7 @@
                 $fields = &$GLOBALS['TL_DCA']['tl_c4g_reservation']['list']['label']['fields'];
                 $fields = array_values(array_diff($fields, ['desiredCapacity']));
                 unset($fields);
+                $GLOBALS['TL_DCA']['tl_c4g_reservation']['fields']['desiredCapacity']['eval']['mandatory'] = false;
             }
 
             if (!$formSettingsId && $id && $do !== 'calendar' && Database::getInstance()->tableExists('tl_c4g_reservation') && Database::getInstance()->fieldExists('formular_id', 'tl_c4g_reservation')) {
