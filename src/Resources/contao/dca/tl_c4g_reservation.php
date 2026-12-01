@@ -79,13 +79,6 @@ $GLOBALS['TL_DCA']['tl_c4g_reservation'] = array
                 'icon'                => 'back.svg',
                 'label'               => &$GLOBALS['TL_LANG']['MSC']['backBT'],
             ],
-            'new' => array
-            (
-                'label'               => &$GLOBALS['TL_LANG']['tl_c4g_reservation']['new'],
-                'href'                => 'act=create',
-                'class'               => 'header_new',
-                'attributes'          => 'onclick="Backend.getScrollOffset()" accesskey="n"'
-            )
         ),
 
         'operations' => array
