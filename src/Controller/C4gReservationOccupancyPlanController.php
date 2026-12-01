@@ -655,7 +655,7 @@ class C4gReservationOccupancyPlanController extends C4GBaseController
                                 'start' => $exStart,
                                 'end' => $exEnd,
                                 'caption' => $reason,
-                                'showCaption' => true,
+                                'showCaption' => false,
                                 'showComment' => true,
                                 'showCompany' => false,
                                 'comment' => $reason,
@@ -711,24 +711,17 @@ class C4gReservationOccupancyPlanController extends C4GBaseController
                         $maxColorPriority = $sDate['priority'];
                     }
                     if ($sDate['priority'] > $maxPriority || ($sDate['priority'] === $maxPriority && empty($suspensionText))) {
-                        $currentText = '';
+                        $parts = [];
                         if ($sDate['showComment'] && !empty($sDate['comment'])) {
-                            $currentText = $sDate['comment'];
-                        } elseif ($sDate['showCompany'] && !empty($sDate['company'])) {
-                            $currentText = $sDate['company'];
-                        } elseif ($sDate['showCaption'] && !empty($sDate['caption'])) {
-                            $currentText = $sDate['caption'];
+                            $parts[] = $sDate['comment'];
                         }
-
-                        if ($currentText === '') {
-                            if (!empty($sDate['comment'])) {
-                                $currentText = $sDate['comment'];
-                            } elseif (!empty($sDate['caption'])) {
-                                $currentText = $sDate['caption'];
-                            } elseif (!empty($sDate['company'])) {
-                                $currentText = $sDate['company'];
-                            }
+                        if ($sDate['showCompany'] && !empty($sDate['company'])) {
+                            $parts[] = $sDate['company'];
                         }
+                        if ($sDate['showCaption'] && !empty($sDate['caption'])) {
+                            $parts[] = $sDate['caption'];
+                        }
+                        $currentText = implode(', ', $parts);
 
                         if ($currentText !== '') {
                             $suspensionText = $currentText;
