@@ -12,12 +12,12 @@ $exportExists = class_exists('con4gis\ExportBundle\con4gisExportBundle');
 if ($exportExists) {
     Contao\CoreBundle\DataContainer\PaletteManipulator::create()
         ->addLegend('c4g_reservation_legend','con4gisIoLegend', Contao\CoreBundle\DataContainer\PaletteManipulator::POSITION_AFTER, true)
-        ->addField(['reservationForwarding','reservationForwardingButtonCaption','exportSelection','showOrganisationInsteadOfName','hideReservationPersonCount','formSettingsSelection','taxRateStandard','taxRateReduced'],'c4g_reservation_legend', Contao\CoreBundle\DataContainer\PaletteManipulator::POSITION_APPEND)
+        ->addField(['reservationForwarding','reservationForwardingButtonCaption','exportSelection','showOrganisationInsteadOfName','hideReservationPersonCount','hideReservationType','hideReservationFilters','formSettingsSelection','taxRateStandard','taxRateReduced'],'c4g_reservation_legend', Contao\CoreBundle\DataContainer\PaletteManipulator::POSITION_APPEND)
         ->applyToPalette('default','tl_c4g_settings');
 } else {
     Contao\CoreBundle\DataContainer\PaletteManipulator::create()
         ->addLegend('c4g_reservation_legend','con4gisIoLegend', Contao\CoreBundle\DataContainer\PaletteManipulator::POSITION_AFTER, true)
-        ->addField(['reservationForwarding','reservationForwardingButtonCaption','showOrganisationInsteadOfName','hideReservationPersonCount','formSettingsSelection'],'c4g_reservation_legend', Contao\CoreBundle\DataContainer\PaletteManipulator::POSITION_APPEND)
+        ->addField(['reservationForwarding','reservationForwardingButtonCaption','showOrganisationInsteadOfName','hideReservationPersonCount','hideReservationType','hideReservationFilters','formSettingsSelection'],'c4g_reservation_legend', Contao\CoreBundle\DataContainer\PaletteManipulator::POSITION_APPEND)
         ->applyToPalette('default','tl_c4g_settings');
 }
 
@@ -63,6 +63,25 @@ $GLOBALS['TL_DCA']['tl_c4g_settings']['fields']['hideReservationPersonCount'] = 
     'inputType'               => 'checkbox',
     'eval'                    => array('tl_class'=>'w50'),
     'sql'                     => "char(1) NOT NULL default ''"
+);
+
+$GLOBALS['TL_DCA']['tl_c4g_settings']['fields']['hideReservationType'] = array
+(
+    'label'                   => &$GLOBALS['TL_LANG']['tl_c4g_settings']['hideReservationType'],
+    'exclude'                 => true,
+    'inputType'               => 'checkbox',
+    'eval'                    => array('tl_class'=>'w50'),
+    'sql'                     => "char(1) NOT NULL default ''"
+);
+
+$GLOBALS['TL_DCA']['tl_c4g_settings']['fields']['hideReservationFilters'] = array
+(
+    'label'                   => &$GLOBALS['TL_LANG']['tl_c4g_settings']['hideReservationFilters'],
+    'exclude'                 => true,
+    'inputType'               => 'checkbox',
+    'options_callback'        => [\con4gis\ReservationBundle\Classes\Callbacks\C4gReservation::class, 'getFilterOptions'],
+    'eval'                    => array('multiple'=>true, 'tl_class'=>'long'),
+    'sql'                     => "blob NULL"
 );
 
 $GLOBALS['TL_DCA']['tl_c4g_settings']['fields']['formSettingsSelection'] = array

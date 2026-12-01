@@ -187,6 +187,9 @@
                     $arrRow['reservation_object']
                 ];
             }
+            if (!in_array('reservation_type', $GLOBALS['TL_DCA']['tl_c4g_reservation']['list']['label']['fields'] ?? [], true)) {
+                array_splice($result, 3, 1);
+            }
             if (!in_array('desiredCapacity', $GLOBALS['TL_DCA']['tl_c4g_reservation']['list']['label']['fields'] ?? [], true)) {
                 array_splice($result, 2, 1);
             }
@@ -270,6 +273,22 @@
             //return;
         }
 
+        public function getFilterOptions(): array
+        {
+            Controller::loadDataContainer('tl_c4g_reservation');
+            System::loadLanguageFile('tl_c4g_reservation');
+
+            $options = [];
+            foreach ($GLOBALS['TL_DCA']['tl_c4g_reservation']['fields'] as $name => $field) {
+                if (!empty($field['filter'])) {
+                    $label = $field['label'] ?? $name;
+                    $options[$name] = (is_array($label) ? ($label[0] ?? '') : $label) ?: $name;
+                }
+            }
+
+            return $options;
+        }
+
         /**
          * @param \Contao\DataContainer $dc
          */
@@ -282,6 +301,8 @@
             
             $showOrganisation = false;
             $hidePersonCount = false;
+            $hideReservationType = false;
+            $hideFilters = [];
             $formSettingsId = 0;
 
             if (Database::getInstance()->tableExists('tl_c4g_settings')) {
@@ -298,12 +319,28 @@
                 if (in_array('hideReservationPersonCount', $fieldNames, true)) {
                     $selectFields[] = 'hideReservationPersonCount';
                 }
+                if (in_array('hideReservationType', $fieldNames, true)) {
+                    $selectFields[] = 'hideReservationType';
+                }
+                if (in_array('hideReservationFilters', $fieldNames, true)) {
+                    $selectFields[] = 'hideReservationFilters';
+                }
 
                 if (!empty($selectFields)) {
                     $settings = Database::getInstance()->prepare("SELECT " . implode(',', $selectFields) . " FROM tl_c4g_settings")->execute()->fetchAssoc();
                     $showOrganisation = !empty($settings['showOrganisationInsteadOfName']);
                     $hidePersonCount = !empty($settings['hideReservationPersonCount']);
+                    $hideReservationType = !empty($settings['hideReservationType']);
+                    $hideFilters = StringUtil::deserialize($settings['hideReservationFilters'] ?? null, true);
                     $formSettingsId = intval($settings['formSettingsSelection'] ?? 0);
+                }
+            }
+
+            if ($do === 'C4gReservation') {
+                foreach ($hideFilters as $field) {
+                    if (is_string($field) && isset($GLOBALS['TL_DCA']['tl_c4g_reservation']['fields'][$field])) {
+                        $GLOBALS['TL_DCA']['tl_c4g_reservation']['fields'][$field]['filter'] = false;
+                    }
                 }
             }
 
@@ -343,6 +380,12 @@
                 $fields = array_values(array_diff($fields, ['desiredCapacity']));
                 unset($fields);
                 $GLOBALS['TL_DCA']['tl_c4g_reservation']['fields']['desiredCapacity']['eval']['mandatory'] = false;
+            }
+
+            if ($hideReservationType) {
+                $fields = &$GLOBALS['TL_DCA']['tl_c4g_reservation']['list']['label']['fields'];
+                $fields = array_values(array_diff($fields, ['reservation_type']));
+                unset($fields);
             }
 
             if (!$formSettingsId && $id && $do !== 'calendar' && Database::getInstance()->tableExists('tl_c4g_reservation') && Database::getInstance()->fieldExists('formular_id', 'tl_c4g_reservation')) {
