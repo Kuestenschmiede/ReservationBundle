@@ -187,6 +187,9 @@
                     $arrRow['reservation_object']
                 ];
             }
+            if (!in_array('desiredCapacity', $GLOBALS['TL_DCA']['tl_c4g_reservation']['list']['label']['fields'] ?? [], true)) {
+                array_splice($result, 2, 1);
+            }
             if ($do && ($do == 'calendar')) {
                 $checkedInYes = 'Ja';
                 if ($arrRow['checkedIn'] && $arrRow['checkedIn'] > 1) {
@@ -278,6 +281,7 @@
             $id = Input::get('id');
             
             $showOrganisation = false;
+            $hidePersonCount = false;
             $formSettingsId = 0;
 
             if (Database::getInstance()->tableExists('tl_c4g_settings')) {
@@ -291,10 +295,14 @@
                 if (in_array('formSettingsSelection', $fieldNames, true)) {
                     $selectFields[] = 'formSettingsSelection';
                 }
+                if (in_array('hideReservationPersonCount', $fieldNames, true)) {
+                    $selectFields[] = 'hideReservationPersonCount';
+                }
 
                 if (!empty($selectFields)) {
                     $settings = Database::getInstance()->prepare("SELECT " . implode(',', $selectFields) . " FROM tl_c4g_settings")->execute()->fetchAssoc();
                     $showOrganisation = !empty($settings['showOrganisationInsteadOfName']);
+                    $hidePersonCount = !empty($settings['hideReservationPersonCount']);
                     $formSettingsId = intval($settings['formSettingsSelection'] ?? 0);
                 }
             }
@@ -328,6 +336,12 @@
                         ['beginDateInt','endDateInt','desiredCapacity','reservation_type','lastname','firstname','reservation_object'];
                 }
                 $GLOBALS['TL_DCA']['tl_c4g_reservation']['list']['label']['operations'] = ['edit', 'copy', 'delete', 'show', 'participants', 'confirmationEmail', 'toggle'];
+            }
+
+            if ($hidePersonCount) {
+                $fields = &$GLOBALS['TL_DCA']['tl_c4g_reservation']['list']['label']['fields'];
+                $fields = array_values(array_diff($fields, ['desiredCapacity']));
+                unset($fields);
             }
 
             if (!$formSettingsId && $id && $do !== 'calendar' && Database::getInstance()->tableExists('tl_c4g_reservation') && Database::getInstance()->fieldExists('formular_id', 'tl_c4g_reservation')) {

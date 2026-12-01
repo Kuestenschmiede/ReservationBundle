@@ -4390,6 +4390,11 @@ if ($typelist && count($typelist) > 0 && !$anyTypeAvailable && !(key_exists('REQ
                 }
             }
 
+            // Fix: do not reduce the selected capacity to the number of filled participant rows
+            if ($desiredCapacityValue > 0 && $desiredCapacityValue > $pCount) {
+                $pCount = $desiredCapacityValue;
+            }
+
             $possible = $maxDesiredCapacity - $reservationCount;
             $maxParticipantsPerBooking = $reservationEventObject->maxParticipantsPerEventBooking ?:$reservationType->maxParticipantsPerBooking;
             $isPartiPerEvent = $reservationEventObject->maxParticipantsPerEventBooking;
@@ -5167,6 +5172,29 @@ if ($typelist && count($typelist) > 0 && !$anyTypeAvailable && !(key_exists('REQ
             'included_params', 'additional_params', 'additional2', 'additional3'
         ];
         foreach ($baseTokens as $base) {
+            // Options are boolean checkbox values per option; never mirror them as "true"/"false"
+            if ($base === 'additional_params' || $base === 'included_params') {
+                foreach ([&$this->putVars, &$putVars] as &$pvArr) {
+                    if (is_array($pvArr) && isset($pvArr[$base]) && (is_bool($pvArr[$base]) || $pvArr[$base] === 'true' || $pvArr[$base] === 'false')) {
+                        unset($pvArr[$base]);
+                    }
+                }
+                unset($pvArr);
+                continue;
+            }
+            // desiredCapacity: the type specific form value always wins
+            if ($base === 'desiredCapacity') {
+                $typeId = $this->putVars['reservation_type'] ?? ($putVars['reservation_type'] ?? null);
+                $capVal = 0;
+                if ($typeId) {
+                    $capVal = intval($this->putVars['desiredCapacity_' . $typeId] ?? ($putVars['desiredCapacity_' . $typeId] ?? 0));
+                }
+                if ($capVal > 0) {
+                    $this->putVars['desiredCapacity'] = $capVal;
+                    if ($putVars !== null) { $putVars['desiredCapacity'] = $capVal; }
+                    continue;
+                }
+            }
             // Priority 1: Check suffixed versions in $this->putVars and mirror.
             // For date/time fields, we always prioritize suffixed keys (actual form input).
             // For other fields, we only mirror if the base is empty or zero-like.
@@ -5851,15 +5879,16 @@ if ($typelist && count($typelist) > 0 && !$anyTypeAvailable && !(key_exists('REQ
             $includedParams = $typeArray['included_params'] ?? false;
             $additionalParams = $typeArray['additional_params'] ?? false;
             if ($includedParams || $additionalParams) {
-                // Härtung putVars für calcOptionPrices (Strings zu Booleans/Ints wandeln)
-                foreach ($putVars as $pk => $pv) {
+                // Härtung für calcOptionPrices auf einer Kopie (putVars werden für Notification-Tokens benötigt)
+                $calcVars = $putVars;
+                foreach ($calcVars as $pk => $pv) {
                     if (is_string($pv) && strpos($pk, 'additional_params_') === 0) {
-                        if ($pv === 'true') { $putVars[$pk] = true; }
-                        elseif ($pv === 'false') { $putVars[$pk] = false; }
-                        elseif (is_numeric($pv) && (float)$pv == (int)$pv) { $putVars[$pk] = (int)$pv; }
+                        if ($pv === 'true') { $calcVars[$pk] = true; }
+                        elseif ($pv === 'false') { $calcVars[$pk] = false; }
+                        elseif (is_numeric($pv) && (float)$pv == (int)$pv) { $calcVars[$pk] = (int)$pv; }
                     }
                 }
-                $tmpOption = C4gReservationCalculator::calcOptionPrices($putVars, $objArray, $typeArray, $calcTaxes);
+                $tmpOption = C4gReservationCalculator::calcOptionPrices($calcVars, $objArray, $typeArray, $calcTaxes);
                 if (is_array($tmpOption)) {
                     $priceOptionSum = array_merge($priceOptionSum, $tmpOption);
                 }
@@ -5881,15 +5910,16 @@ if ($typelist && count($typelist) > 0 && !$anyTypeAvailable && !(key_exists('REQ
                     C4gLogModel::addLogEntry('reservation', 'Found participant option keys in putVars: ' . implode(', ', $participantKeysFound));
                 }
 
-                // Härtung putVars für calcParticipantOptionPrices
-                foreach ($putVars as $pk => $pv) {
+                // Härtung für calcParticipantOptionPrices auf einer Kopie
+                $calcPartVars = $putVars;
+                foreach ($calcPartVars as $pk => $pv) {
                     if (is_string($pv) && (strpos($pk, 'participants_') === 0 || strpos($pk, '§participant_params§') !== false)) {
-                        if ($pv === 'true') { $putVars[$pk] = true; }
-                        elseif ($pv === 'false') { $putVars[$pk] = false; }
-                        elseif (is_numeric($pv) && (float)$pv == (int)$pv) { $putVars[$pk] = (int)$pv; }
+                        if ($pv === 'true') { $calcPartVars[$pk] = true; }
+                        elseif ($pv === 'false') { $calcPartVars[$pk] = false; }
+                        elseif (is_numeric($pv) && (float)$pv == (int)$pv) { $calcPartVars[$pk] = (int)$pv; }
                     }
                 }
-                $tmpPartOption = C4gReservationCalculator::calcParticipantOptionPrices(intval($desiredCapacity), $putVars, $objArray, $typeArray, $calcTaxes, $onlyParticipants, $settings->specialParticipantMechanism);
+                $tmpPartOption = C4gReservationCalculator::calcParticipantOptionPrices(intval($desiredCapacity), $calcPartVars, $objArray, $typeArray, $calcTaxes, $onlyParticipants, $settings->specialParticipantMechanism);
                 if (is_array($tmpPartOption)) {
                     $priceParticipantOptionSum = array_merge($priceParticipantOptionSum, $tmpPartOption);
                 }
@@ -6264,19 +6294,20 @@ if ($typelist && count($typelist) > 0 && !$anyTypeAvailable && !(key_exists('REQ
             $priceOptionSum = ['priceOptionSum' => 0];
             $priceParticipantOptionSum = ['priceParticipantOptionSum' => 0];
 
-            // Härtung putVars (Strings zu Booleans/Ints wandeln) für alle Optionstypen
-            foreach ($putVars as $pk => $pv) {
+            // Härtung auf einer Kopie, putVars bleiben für Notification-Tokens unverändert
+            $calcVars = $putVars;
+            foreach ($calcVars as $pk => $pv) {
                 if (is_string($pv) && (strpos($pk, 'additional_params_') === 0 || strpos($pk, 'participants_') === 0 || strpos($pk, '§participant_params§') !== false)) {
-                    if ($pv === 'true') { $putVars[$pk] = true; }
-                    elseif ($pv === 'false') { $putVars[$pk] = false; }
-                    elseif (is_numeric($pv) && (float)$pv == (int)$pv) { $putVars[$pk] = (int)$pv; }
+                    if ($pv === 'true') { $calcVars[$pk] = true; }
+                    elseif ($pv === 'false') { $calcVars[$pk] = false; }
+                    elseif (is_numeric($pv) && (float)$pv == (int)$pv) { $calcVars[$pk] = (int)$pv; }
                 }
             }
 
             $includedParams = $typeArray['included_params'] ?? false;
             $additionalParams = $typeArray['additional_params'] ?? false;
             if ($includedParams || $additionalParams) {
-                $tmpOption = C4gReservationCalculator::calcOptionPrices($putVars, $objArray, $typeArray, false);
+                $tmpOption = C4gReservationCalculator::calcOptionPrices($calcVars, $objArray, $typeArray, false);
                 if (is_array($tmpOption)) {
                     $priceOptionSum = array_merge($priceOptionSum, $tmpOption);
                 }
@@ -6296,7 +6327,7 @@ if ($typelist && count($typelist) > 0 && !$anyTypeAvailable && !(key_exists('REQ
                     C4gLogModel::addLogEntry('reservation', 'Found participant option keys in Fallback: ' . implode(', ', $participantKeysFound));
                 }
 
-                $tmpPartOption = C4gReservationCalculator::calcParticipantOptionPrices(intval($desiredCapacity), $putVars, $objArray, $typeArray, false, $onlyParticipants, $settings->specialParticipantMechanism);
+                $tmpPartOption = C4gReservationCalculator::calcParticipantOptionPrices(intval($desiredCapacity), $calcVars, $objArray, $typeArray, false, $onlyParticipants, $settings->specialParticipantMechanism);
                 if (is_array($tmpPartOption)) {
                     $priceParticipantOptionSum = array_merge($priceParticipantOptionSum, $tmpPartOption);
                 }
